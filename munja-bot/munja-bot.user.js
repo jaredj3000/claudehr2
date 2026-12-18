@@ -1,8 +1,10 @@
 // ==UserScript==
-// @name         문자봇 - 인증문자 빼고 슬랙 전달
+// @name         문자봇 - 새 문자 슬랙 전달
 // @namespace    abt-jared
-// @version      1.0
-// @description  구글 메시지 웹에서 새로 온 문자 중 인증/광고 문자를 빼고 슬랙(문자봇)으로 전달. 평일 09:00~18:00만 전달.
+// @version      1.1
+// @updateURL    https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
+// @downloadURL  https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
+// @description  구글 메시지 웹에서 새로 온 문자를 슬랙(문자봇)으로 전달 (필터는 데이터 쌓은 뒤 추가). 평일 09:00~18:00만 전달.
 // @match        https://messages.google.com/web/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -19,13 +21,8 @@
   const START_HOUR = 9;          // 전달 시작 (포함)
   const END_HOUR = 18;           // 전달 종료 (미포함)
   const WEEKDAYS_ONLY = true;    // 주말엔 전달 안 함
-  // 이 단어가 들어간 문자는 전달하지 않음
-  const BLOCK_WORDS = [
-    '인증', 'OTP', '확인번호', '승인번호', '보안코드', '일회용', 'verification', 'code:',
-    '[Web발신]', '(광고)', '[광고]', '수신거부', '무료거부', '080'
-  ];
-  // 이름이 숫자로만 된 짧은 번호(1588-xxxx 같은 대표번호·발신전용) 제외
-  const BLOCK_SHORT_NUMBER = true;
+  // 이 단어가 들어간 문자는 전달하지 않음 (지금은 비워둠: 일단 다 받고 패턴 쌓은 뒤 추가)
+  const BLOCK_WORDS = [];
 
   // ===== 초기 설정 (처음 한 번만 물어봄) =====
   function setup(force) {
@@ -43,6 +40,9 @@
   GM_registerMenuCommand('문자봇 설정 (웹훅/폰 이름)', () => setup(true));
   GM_registerMenuCommand('문자봇 테스트 메시지 보내기', () =>
     send('✅ 문자봇 연결 테스트입니다.'));
+  // 원격 점검용: 페이지에서 document.dispatchEvent(new Event('munjabot-test')) 하면 테스트 메시지 전송
+  document.addEventListener('munjabot-test', () =>
+    send(`✅ 문자봇 연결 테스트 (${GM_getValue('label', '폰')})`));
 
   // ===== 슬랙 전송 =====
   function send(text) {
@@ -65,10 +65,7 @@
   }
   function isBlocked(name, snippet) {
     const s = (snippet || '').toLowerCase();
-    if (BLOCK_WORDS.some(w => s.includes(w.toLowerCase()))) return true;
-    if (/\b\d{4,6}\b/.test(snippet) && /번호|code|코드/i.test(snippet)) return true; // 숫자코드 문자
-    const digits = (name || '').replace(/[\s\-+()]/g, '');
-    if (BLOCK_SHORT_NUMBER && /^\d+$/.test(digits) && !/^01\d{8,9}$/.test(digits)) return true;
+    if (BLOCK_WORDS.length && BLOCK_WORDS.some(w => s.includes(w.toLowerCase()))) return true;
     return false;
   }
 
