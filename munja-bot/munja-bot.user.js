@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         문자봇 - 새 문자 슬랙 전달
 // @namespace    abt-jared
-// @version      1.3
+// @version      1.4
 // @updateURL    https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @downloadURL  https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @description  구글 메시지 웹에서 새로 온 문자를 슬랙(문자봇)으로 전달 (필터는 데이터 쌓은 뒤 추가). 평일 09:00~18:00만 전달.
@@ -22,7 +22,8 @@
   const END_HOUR = 18;           // 전달 종료 (미포함)
   const WEEKDAYS_ONLY = true;    // 주말엔 전달 안 함
   // 이 단어가 들어간 문자는 전달하지 않음 (지금은 비워둠: 일단 다 받고 패턴 쌓은 뒤 추가)
-  const BLOCK_WORDS = [];
+  // 2026-12-18 자레드 요청: 리멤버 문자 제외
+  const BLOCK_WORDS = ['리멤버'];
 
   // ===== 초기 설정 (처음 한 번만 물어봄) =====
   function setup(force) {
@@ -52,7 +53,7 @@
 
   // ===== 상태 표시 (원격 점검용, 웹훅 주소는 남기지 않음) =====
   function mark(k, v) { try { document.documentElement.setAttribute('data-munjabot-' + k, v); } catch (e) {} }
-  mark('version', '1.3');
+  mark('version', '1.4');
   mark('hook', GM_getValue('webhook', '') ? 'yes' : 'no');
   mark('label', GM_getValue('label', ''));
 
@@ -78,7 +79,7 @@
     return h >= START_HOUR && h < END_HOUR;
   }
   function isBlocked(name, snippet) {
-    const s = (snippet || '').toLowerCase();
+    const s = ((name || '') + ' ' + (snippet || '')).toLowerCase();
     if (BLOCK_WORDS.length && BLOCK_WORDS.some(w => s.includes(w.toLowerCase()))) return true;
     return false;
   }
