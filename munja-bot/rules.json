@@ -1,0 +1,8 @@
+{
+  "updated": "2026-12-18 17:55",
+  "start_hour": 9,
+  "end_hour": 18,
+  "weekdays_only": true,
+  "block_words": ["리멤버", "rmbr.in", "02-556-4202", "제안을 수락"],
+  "block_all": [["카페24", "본인확인"], ["카페24", "인증번호"]]
+}
