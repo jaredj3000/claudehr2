@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         문자봇 - 새 문자 슬랙 전달
 // @namespace    abt-jared
-// @version      1.2
+// @version      1.3
 // @updateURL    https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @downloadURL  https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @description  구글 메시지 웹에서 새로 온 문자를 슬랙(문자봇)으로 전달 (필터는 데이터 쌓은 뒤 추가). 평일 09:00~18:00만 전달.
@@ -44,9 +44,15 @@
   document.addEventListener('munjabot-test', () =>
     send(`✅ 문자봇 연결 테스트 (${GM_getValue('label', '폰')})`));
 
+  // 원격 설정: document.dispatchEvent(new CustomEvent('munjabot-setlabel', {detail:'인사폰'}))
+  document.addEventListener('munjabot-setlabel', e => {
+    const v = (e && e.detail ? String(e.detail) : '').trim();
+    if (v && v.length <= 20) { GM_setValue('label', v); mark('label', v); }
+  });
+
   // ===== 상태 표시 (원격 점검용, 웹훅 주소는 남기지 않음) =====
   function mark(k, v) { try { document.documentElement.setAttribute('data-munjabot-' + k, v); } catch (e) {} }
-  mark('version', '1.2');
+  mark('version', '1.3');
   mark('hook', GM_getValue('webhook', '') ? 'yes' : 'no');
   mark('label', GM_getValue('label', ''));
 
