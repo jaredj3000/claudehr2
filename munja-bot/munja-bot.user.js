@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         문자봇 - 새 문자 슬랙 전달
 // @namespace    abt-jared
-// @version      1.6
+// @version      1.7
 // @updateURL    https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @downloadURL  https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/munja-bot.user.js
 // @description  구글 메시지 웹에서 새로 온 문자를 슬랙(문자봇)으로 전달 (필터는 데이터 쌓은 뒤 추가). 평일 09:00~18:00만 전달.
@@ -11,6 +11,7 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @connect      hooks.slack.com
+// @connect      raw.githubusercontent.com
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -18,18 +19,36 @@
   'use strict';
 
   // ===== 설정 =====
-  const START_HOUR = 9;          // 전달 시작 (포함)
-  const END_HOUR = 18;           // 전달 종료 (미포함)
-  const WEEKDAYS_ONLY = true;    // 주말엔 전달 안 함
+  let START_HOUR = 9;          // 전달 시작 (포함)
+  let END_HOUR = 18;           // 전달 종료 (미포함)
+  let WEEKDAYS_ONLY = true;    // 주말엔 전달 안 함
   // 이 단어가 들어간 문자는 전달하지 않음 (지금은 비워둠: 일단 다 받고 패턴 쌓은 뒤 추가)
   // 2026-12-18 자레드 요청: 리멤버 문자 제외
   // 리멤버 알림은 본문에 '리멤버'가 없고 rmbr.in 링크·02-556-4202 번호로 옴
-  const BLOCK_WORDS = ['리멤버', 'rmbr.in', '02-556-4202'];
+  let BLOCK_WORDS = ['리멤버', 'rmbr.in', '02-556-4202'];
   // 단어 조합(모두 포함될 때만 제외)
-  const BLOCK_ALL = [
+  let BLOCK_ALL = [
     ['카페24', '본인확인'],   // 2026-12-18 카페24 본인확인 인증번호
     ['카페24', '인증번호']
   ];
+
+  // ===== 원격 규칙 (rules.json, 10분마다 갱신 → 스크립트 업데이트 없이 패턴 반영) =====
+  const RULES_URL = 'https://raw.githubusercontent.com/jaredj3000/claudehr2/main/munja-bot/rules.json';
+  function applyRules(r) {
+    if (!r || typeof r !== 'object') return;
+    if (Array.isArray(r.block_words)) BLOCK_WORDS = r.block_words;
+    if (Array.isArray(r.block_all)) BLOCK_ALL = r.block_all;
+    if (Number.isInteger(r.start_hour)) START_HOUR = r.start_hour;
+    if (Number.isInteger(r.end_hour)) END_HOUR = r.end_hour;
+    if (typeof r.weekdays_only === 'boolean') WEEKDAYS_ONLY = r.weekdays_only;
+    mark('rules', (r.updated || '?') + ' / ' + BLOCK_WORDS.length + '+' + BLOCK_ALL.length);
+  }
+  function loadRules() {
+    GM_xmlhttpRequest({
+      method: 'GET', url: RULES_URL + '?t=' + Date.now(),
+      onload: res => { try { const r = JSON.parse(res.responseText); GM_setValue('rules', r); applyRules(r); } catch (e) {} }
+    });
+  }
 
   // ===== 초기 설정 (처음 한 번만 물어봄) =====
   function setup(force) {
@@ -57,9 +76,15 @@
     if (v && v.length <= 20) { GM_setValue('label', v); mark('label', v); }
   });
 
+  // 웹훅 교체: document.dispatchEvent(new Event('munjabot-reset-webhook')) → 주소 입력창 다시 띄움
+  document.addEventListener('munjabot-reset-webhook', () => {
+    const v = prompt('[문자봇] 새 슬랙 Webhook URL을 붙여넣어 주세요 (#문자봇 채널용)', '');
+    if (v && v.trim().startsWith('https://hooks.slack.com/')) { GM_setValue('webhook', v.trim()); mark('hook', 'yes-' + new Date().toLocaleTimeString()); }
+  });
+
   // ===== 상태 표시 (원격 점검용, 웹훅 주소는 남기지 않음) =====
   function mark(k, v) { try { document.documentElement.setAttribute('data-munjabot-' + k, v); } catch (e) {} }
-  mark('version', '1.6');
+  mark('version', '1.7');
   mark('hook', GM_getValue('webhook', '') ? 'yes' : 'no');
   mark('label', GM_getValue('label', ''));
 
@@ -136,6 +161,9 @@
     mark('hook', GM_getValue('webhook', '') ? 'yes' : 'no');
     mark('label', GM_getValue('label', ''));
     mark('running', 'yes');
+    applyRules(GM_getValue('rules', null));
+    loadRules();
+    setInterval(loadRules, 10 * 60 * 1000);
     scan();
     obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-e2e-is-unread'] });
   }
